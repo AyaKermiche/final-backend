@@ -1,4 +1,3 @@
-// FILE: admin.service.ts
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import nodemailer from 'nodemailer';
@@ -17,19 +16,17 @@ function generatePassword(length = 10) {
 export const AdminService = {
   async getAll() {
     return prisma.admin.findMany({
-      include: { drivingSchool: true }, // kept from your version
+      include: { drivingSchool: true },
       orderBy: { id: 'desc' },
     });
   },
 
   async getOne(id) {
     if (!id || isNaN(id)) throw new Error('Invalid admin ID');
-
     const admin = await prisma.admin.findUnique({
       where: { id },
       include: { drivingSchool: true },
     });
-
     if (!admin) throw new Error('Admin not found');
     return admin;
   },
@@ -38,7 +35,6 @@ export const AdminService = {
     if (!data.firstName || !data.lastName || !data.email || !data.drivingSchoolId) {
       throw new Error('Missing required fields');
     }
-
     const existing = await prisma.admin.findFirst({ where: { email: data.email } });
     if (existing) throw new Error('Email already exists');
 
@@ -58,42 +54,34 @@ export const AdminService = {
 
     // Send welcome email (non-blocking)
     this.sendWelcomeEmail(data.email, plainPassword).catch(console.error);
-
     return admin.id;
   },
 
   async update(id, data) {
     if (!id || isNaN(id)) throw new Error('Invalid admin ID');
 
-    // Fetch existing admin
     const currentAdmin = await prisma.admin.findUnique({ where: { id } });
     if (!currentAdmin) throw new Error('Admin not found');
 
     const updateData = { ...data };
 
     if (data.password) {
-      // Her frontend sends password change with current_password + confirmation
       if (!data.current_password) {
         throw new Error('CURRENT_PASSWORD_REQUIRED');
       }
-
       const isMatch = await bcrypt.compare(data.current_password, currentAdmin.password);
       if (!isMatch) {
         throw new Error('INVALID_CURRENT_PASSWORD');
       }
-
       const confirmation = data.password_confirmation ?? data.passwordConfirmation;
       if (!confirmation || confirmation !== data.password) {
         throw new Error('PASSWORD_CONFIRMATION_MISMATCH');
       }
-
       updateData.password = await bcrypt.hash(data.password, 10);
     } else {
-      // Your frontend doesn't send password at all — safely ignored
       delete updateData.password;
     }
 
-    // Clean up non-DB fields
     delete updateData.current_password;
     delete updateData.password_confirmation;
     delete updateData.passwordConfirmation;
@@ -102,13 +90,11 @@ export const AdminService = {
       where: { id },
       data: updateData,
     });
-
     return 1;
   },
 
   async delete(id) {
     if (!id || isNaN(id)) throw new Error('Invalid admin ID');
-
     await prisma.admin.delete({ where: { id } });
     return 1;
   },
@@ -119,8 +105,11 @@ export const AdminService = {
       return;
     }
 
+    // ✅ Fixed: use port 587 (STARTTLS) instead of service:'gmail' which defaults to port 465 (blocked by Render)
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 587,
+      secure: false,
       auth: {
         user: process.env.MAIL_USER,
         pass: process.env.MAIL_PASS,

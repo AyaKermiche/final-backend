@@ -1,4 +1,3 @@
-// FILE: instructor.service.ts
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import nodemailer from 'nodemailer';
@@ -17,19 +16,17 @@ function generatePassword(length = 10) {
 export const InstructorService = {
   async getAll() {
     return prisma.instructor.findMany({
-      include: { drivingSchool: true }, // kept from your version
+      include: { drivingSchool: true },
       orderBy: { id: 'desc' },
     });
   },
 
   async getOne(id) {
     if (!id || isNaN(id)) throw new Error('Invalid instructor ID');
-
     const instructor = await prisma.instructor.findUnique({
       where: { id },
-      include: { drivingSchool: true }, // kept from your version
+      include: { drivingSchool: true },
     });
-
     if (!instructor) throw new Error('Instructor not found');
     return instructor;
   },
@@ -38,7 +35,6 @@ export const InstructorService = {
     if (!data.firstName || !data.lastName || !data.email || !data.drivingSchoolId) {
       throw new Error('Missing required fields');
     }
-
     const existing = await prisma.instructor.findFirst({ where: { email: data.email } });
     if (existing) throw new Error('Email already exists');
 
@@ -62,40 +58,30 @@ export const InstructorService = {
 
   async update(id, data) {
     if (!id || isNaN(id)) throw new Error('Invalid instructor ID');
-
-    delete data.password; // never allow password overwrite via general update
-
+    delete data.password;
     await prisma.instructor.update({
       where: { id },
       data,
     });
-
     return 1;
   },
 
-  // your feature — dedicated secure password update
   async updatePassword(id, { currentPassword, newPassword }) {
     if (!id) throw new Error('Invalid ID');
-
     const instructor = await prisma.instructor.findUnique({ where: { id } });
     if (!instructor) throw new Error('Instructor not found');
-
     const isValid = await bcrypt.compare(currentPassword, instructor.password);
     if (!isValid) throw new Error('Wrong current password');
-
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-
     await prisma.instructor.update({
       where: { id },
       data: { password: hashedPassword },
     });
-
     return 1;
   },
 
   async delete(id) {
     if (!id || isNaN(id)) throw new Error('Invalid instructor ID');
-
     await prisma.instructor.delete({ where: { id } });
     return 1;
   },
@@ -106,8 +92,11 @@ export const InstructorService = {
       return;
     }
 
+    // ✅ Fixed: port 587 instead of service:'gmail' (port 465 blocked by Render)
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 587,
+      secure: false,
       auth: {
         user: process.env.MAIL_USER,
         pass: process.env.MAIL_PASS,

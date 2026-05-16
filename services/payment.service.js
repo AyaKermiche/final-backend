@@ -27,16 +27,39 @@ function sanitizeUpdatePayload(data) {
 export const PaymentService = {
 
   // ── GET ALL ─────────────────────────────────────────────────────────────────
-  // Optional candidateId filter — your frontend uses it for per-candidate view
+  // Optional candidateId filter (your frontend) + resteALinstant running balance (her frontend)
   async getAll(candidateId) {
-    return prisma.payment.findMany({
+    // Fetch oldest→newest so the running balance accumulates correctly
+    const allPayments = await prisma.payment.findMany({
       where: candidateId ? { candidateId: Number(candidateId) } : {},
       include: {
         candidate: { select: CANDIDATE_SELECT },
         admin:     { select: ADMIN_SELECT },
       },
-      orderBy: { id: 'desc' },
+      orderBy: { paymentTime: 'asc' },
     });
+
+    // Running balance per candidate
+    const currentBalances = {};
+
+    const processed = allPayments.map((p) => {
+      const cId = p.candidateId;
+      const totalPrice = p.candidate?.totalPrice || 0;
+
+      if (currentBalances[cId] === undefined) {
+        currentBalances[cId] = totalPrice;
+      }
+
+      currentBalances[cId] -= p.amount;
+
+      return {
+        ...p,
+        resteALinstant: currentBalances[cId],
+      };
+    });
+
+    // Reverse so most recent appears first in the frontend table
+    return processed.reverse();
   },
 
   // ── GET BY CANDIDATE ─────────────────────────────────────────────────────────

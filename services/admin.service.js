@@ -1,7 +1,5 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
-import nodemailer from 'nodemailer';
-
 const prisma = new PrismaClient();
 
 function generatePassword(length = 10) {
@@ -100,27 +98,28 @@ export const AdminService = {
   },
 
   async sendWelcomeEmail(email, password) {
-    if (!process.env.MAIL_USER || !process.env.MAIL_PASS) {
-      console.warn('Mail config missing. Skipping email.');
-      return;
-    }
+  if (!process.env.RESEND_API_KEY) {
+    console.warn('Resend API key missing. Skipping email.');
+    return;
+  }
 
-    // ✅ Fixed: use port 587 (STARTTLS) instead of service:'gmail' which defaults to port 465 (blocked by Render)
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 587,
-      secure: false,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
-      },
-    });
+  const { Resend } = await import('resend');
+  const resend = new Resend(process.env.RESEND_API_KEY);
 
-    await transporter.sendMail({
-      from: `"Driving School" <${process.env.MAIL_USER}>`,
-      to: email,
-      subject: 'Your Admin Account',
-      text: `Hello,\n\nYour admin account has been created.\n\nEmail: ${email}\nPassword: ${password}\n\nPlease login and change your password.`,
-    });
-  },
+  const { error } = await resend.emails.send({
+    from: 'Driving School <onboarding@resend.dev>',
+    to: email,
+    subject: 'Your Admin Account',
+    html: `
+      <h2>Hello,</h2>
+      <p>Your admin account has been created.</p>
+      <p><strong>Email:</strong> ${email}</p>
+      <p><strong>Password:</strong> ${password}</p>
+      <p>Please login and change your password.</p>
+    `,
+  });
+
+  if (error) throw error;
+  console.log('Admin welcome email sent to:', email);
+},
 };

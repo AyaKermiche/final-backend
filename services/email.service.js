@@ -1,23 +1,14 @@
-import nodemailer from "nodemailer";
+import { Resend } from 'resend';
 
-// ✅ Fixed: port 587 instead of service:'gmail' (port 465 blocked by Render)
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS,
-  },
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 export const sendCandidatePasswordEmail = async (to, fullName, password) => {
   try {
     console.log("Sending email to:", to);
-    const info = await transporter.sendMail({
-      from: process.env.MAIL_USER,
+    const { data, error } = await resend.emails.send({
+      from: 'Driving School <onboarding@resend.dev>',
       to,
-      subject: "Your candidate account has been created",
+      subject: 'Your candidate account has been created',
       html: `
         <h2>Hello ${fullName}</h2>
         <p>Your candidate account has been created successfully.</p>
@@ -25,7 +16,8 @@ export const sendCandidatePasswordEmail = async (to, fullName, password) => {
         <p>Please log in and change your password as soon as possible.</p>
       `,
     });
-    console.log("Email sent:", info.response);
+    if (error) throw error;
+    console.log("Email sent:", data);
   } catch (error) {
     console.error("EMAIL ERROR =>", error);
     throw error;

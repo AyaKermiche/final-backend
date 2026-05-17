@@ -20,7 +20,8 @@
     "express": "^5.2.1",
     "groq-sdk": "^1.2.0",
     "jsonwebtoken": "^9.0.3",
-    "nodemailer": "^8.0.5"
+    "nodemailer": "^8.0.5",
+    "resend": "^6.12.3"
   },
   "devDependencies": {
     "prisma": "^6.19.3"

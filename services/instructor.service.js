@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import nodemailer from 'nodemailer';
 
 const prisma = new PrismaClient();
 
@@ -86,16 +87,18 @@ export const InstructorService = {
   },
 
   async sendWelcomeEmail(email, password) {
-  if (!process.env.RESEND_API_KEY) {
-    console.warn('Resend API key missing. Skipping email.');
-    return;
-  }
+  const transporter = nodemailer.createTransport({
+    host: process.env.BREVO_SMTP_HOST,
+    port: Number(process.env.BREVO_SMTP_PORT),
+    secure: false,
+    auth: {
+      user: process.env.BREVO_SMTP_USER,
+      pass: process.env.BREVO_SMTP_PASS,
+    },
+  });
 
-  const { Resend } = await import('resend');
-  const resend = new Resend(process.env.RESEND_API_KEY);
-
-  const { error } = await resend.emails.send({
-    from: 'Driving School <onboarding@resend.dev>',
+  await transporter.sendMail({
+    from: `"Driving School" <${process.env.BREVO_SMTP_USER}>`,
     to: email,
     subject: 'Your Instructor Account',
     html: `
@@ -107,7 +110,6 @@ export const InstructorService = {
     `,
   });
 
-  if (error) throw error;
   console.log('Instructor welcome email sent to:', email);
 },
 };
